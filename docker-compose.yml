@@ -1,6 +1,7 @@
 version: '3.9'
 
 services:
+  # 🟢 PostgreSQL Database
   postgres:
     image: postgres:15
     container_name: supplychain-db
@@ -18,7 +19,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
+  # 🟠 Inventory Management Service (Spring Boot)
   inventory-service:
     build: ./inventory-management-systems
     container_name: inventory-service
@@ -32,9 +35,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
-  retail-service:   # ⬅️ perhatikan: sekarang sejajar dengan inventory-service
+  # 🟣 Retail Service (Spring Boot)
+  retail-service:
     build: ./retail-service
     container_name: retail-service
     environment:
@@ -42,13 +51,23 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+      # 🔗 Endpoint untuk koneksi antar-service
       INVENTORY_API_URL: http://inventory-service:8080/api/products
     ports:
       - "${RETAIL_PORT}:8081"
     depends_on:
       postgres:
         condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
+# 💾 Volume untuk menyimpan data database PostgreSQL
 volumes:
   postgres_data:
