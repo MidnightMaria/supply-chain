@@ -34,7 +34,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  retail-service:
+  retail-service:   # ⬅️ perhatikan: sekarang sejajar dengan inventory-service
     build: ./retail-service
     container_name: retail-service
     environment:
@@ -42,6 +42,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      INVENTORY_API_URL: http://inventory-service:8080/api/products
     ports:
       - "${RETAIL_PORT}:8081"
     depends_on:
