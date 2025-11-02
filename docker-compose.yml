@@ -6,32 +6,35 @@ services:
     image: postgres:15
     container_name: supplychain-db
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${DEFAULT_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${DEFAULT_DB:-supplychain}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 5s
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    networks:
+      - supplychain-network
 
-  # 🟠 Inventory Management Service (Spring Boot)
+  # 🟠 Inventory Management Service
   inventory-service:
-    build: ./inventory-management-systems
+    build: ./inventory-service
     container_name: inventory-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${INVENTORY_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${INVENTORY_DB:-inventory_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SERVER_PORT: 8080
     ports:
-      - "${INVENTORY_PORT}:8080"
+      - "${INVENTORY_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,21 +44,23 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    networks:
+      - supplychain-network
 
-  # 🟣 Retail Service (Spring Boot)
+  # 🟣 Retail Service
   retail-service:
     build: ./retail-service
     container_name: retail-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${RETAIL_DB}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${RETAIL_DB:-retail_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
 
-      # 🔗 Endpoint untuk koneksi antar-service
-      INVENTORY_API_URL: http://inventory-service:8080/api/products
+      # ✅ untuk komunikasi antar service
+      INVENTORY_API_URL: http://inventory-service:8080
     ports:
-      - "${RETAIL_PORT}:8081"
+      - "8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,7 +72,41 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    networks:
+      - supplychain-network
 
-# 💾 Volume untuk menyimpan data database PostgreSQL
+
+  # 🟡 Supply Chain Service
+  supply-chain-service:
+    build: ./supply-chain-service
+    container_name: supply-chain-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${SUPPLYCHAIN_DB:-supplychain_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      INVENTORY_SERVICE_URL: http://inventory-service:8080
+    ports:
+      - "${SUPPLYCHAIN_PORT:-8083}:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8083/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - supplychain-network
+
+# 💾 Volume untuk PostgreSQL
 volumes:
   postgres_data:
+
+# 🌐 Shared Docker network
+networks:
+  supplychain-network:
+    driver: bridge
