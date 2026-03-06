@@ -7,3 +7,7 @@ prophet
 fastapi
 uvicorn
 joblib
+statsmodels
+xgboost
+streamlit
+plotly

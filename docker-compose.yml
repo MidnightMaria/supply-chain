@@ -1,7 +1,5 @@
-version: '3.9'
-
 services:
-  # 🟢 PostgreSQL Database
+  # PostgreSQL Database
   postgres:
     image: postgres:15
     container_name: supplychain-db
@@ -23,7 +21,7 @@ services:
     networks:
       - supplychain-network
 
-  # 🟠 Inventory Management Service
+  # Inventory Management Service
   inventory-service:
     build: ./inventory-service
     container_name: inventory-service
@@ -47,7 +45,7 @@ services:
     networks:
       - supplychain-network
 
-  # 🟣 Retail Service
+  # Retail Service
   retail-service:
     build: ./retail-service
     container_name: retail-service
@@ -56,9 +54,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-
-      # ✅ untuk komunikasi antar service
       INVENTORY_API_URL: http://inventory-service:8080
+      SERVER_PORT: 8081
     ports:
       - "8081:8081"
     depends_on:
@@ -75,8 +72,7 @@ services:
     networks:
       - supplychain-network
 
-
-  # 🟡 Supply Chain Service
+  # Supply Chain Service
   supply-chain-service:
     build: ./supply-chain-service
     container_name: supply-chain-service
@@ -86,6 +82,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       INVENTORY_SERVICE_URL: http://inventory-service:8080
+      SERVER_PORT: 8083
     ports:
       - "${SUPPLYCHAIN_PORT:-8083}:8083"
     depends_on:
@@ -102,11 +99,43 @@ services:
     networks:
       - supplychain-network
 
-# 💾 Volume untuk PostgreSQL
+  # Data Science Service
+  data-science-service:
+    build: ./data-science-service
+    container_name: data-science-service
+    user: "0:0"
+    environment:
+      SERVER_PORT: 8084
+      INVENTORY_API_URL: http://inventory-service:8080
+      RETAIL_API_URL: http://retail-service:8081
+      SUPPLYCHAIN_API_URL: http://supply-chain-service:8083
+    ports:
+      - "8084:8084"
+      - "8501:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      retail-service:
+        condition: service_healthy
+      supply-chain-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8084/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./data-science-service/data/processed:/app/data/processed
+      - ./data-science-service/data/raw:/app/data/raw
+    restart: unless-stopped
+    networks:
+      - supplychain-network
+
 volumes:
   postgres_data:
 
-# 🌐 Shared Docker network
 networks:
   supplychain-network:
     driver: bridge

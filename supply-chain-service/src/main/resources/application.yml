@@ -12,13 +12,20 @@ spring:
     show-sql: true
   application:
     name: supply-chain-service
-
+    
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
 # Logging level
 logging:
   level:
     com.agnesmaria: DEBUG
 
-# 🌐 Inventory service integration
+# Inventory service integration
 inventory:
   service:
     url: http://inventory-service:8080
