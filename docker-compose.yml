@@ -132,6 +132,24 @@ services:
     restart: unless-stopped
     networks:
       - supplychain-network
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #   environment:
+  #     NEXT_PUBLIC_INVENTORY_API_URL: http://inventory-service:8080/api
+  #     NEXT_PUBLIC_RETAIL_API_URL: http://retail-service:8081/api
+  #     NEXT_PUBLIC_SUPPLYCHAIN_API_URL: http://supply-chain-service:8083/api
+  #     NEXT_PUBLIC_DATASCIENCE_API_URL: http://data-science-service:8084/api
+  #   container_name: supplychain-frontend
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     - inventory-service
+  #     - retail-service
+  #     - supply-chain-service
+  #   restart: unless-stopped
+  #   networks:
+  #     - supplychain-network
 
 volumes:
   postgres_data:
